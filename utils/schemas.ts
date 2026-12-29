@@ -42,6 +42,12 @@ export const MediaSourceSchema = z.enum([
   "NOVEL",
   "DOUJINSHI",
   "ANIME",
+  "WEB_NOVEL",
+  "LIVE_ACTION",
+  "GAME",
+  "COMIC",
+  "MULTIMEDIA_PROJECT",
+  "PICTURE_BOOK",
 ]);
 
 export const MediaSortSchema = z.enum([
@@ -84,7 +90,7 @@ export const MediaSortSchema = z.enum([
   "FAVOURITES_DESC",
 ]);
 
-export const ActivitySortSchema = z.enum(["ID", "ID_DESC"]);
+export const ActivitySortSchema = z.enum(["ID", "ID_DESC", "PINNED"]);
 
 export const ActivityTypeSchema = z.enum([
   "TEXT",
@@ -135,6 +141,11 @@ export const NotificationTypeSchema = z.enum([
   "MEDIA_DATA_CHANGE",
   "MEDIA_MERGE",
   "MEDIA_DELETION",
+  "MEDIA_SUBMISSION_UPDATE",
+  "STAFF_SUBMISSION_UPDATE",
+  "CHARACTER_SUBMISSION_UPDATE",
+  "FOLLOW_REQUEST",
+  "FOLLOW_REQUEST_ACCEPTED",
 ]);
 
 export const EntryStatusSchema = z.enum([
