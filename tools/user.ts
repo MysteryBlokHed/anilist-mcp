@@ -4,6 +4,38 @@ import type AniList from "@yuna0x0/anilist-node";
 import type { ConfigSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
 import { UserOptionsInputSchema } from "../utils/schemas.js";
+import { anilistRequest } from "../utils/anilistRequest.js";
+
+const LIST_OPTIONS_FIELDS = `sectionOrder splitCompletedSectionByFormat customLists
+  advancedScoring advancedScoringEnabled`;
+
+const UPDATE_USER_MUTATION = `mutation (
+  $about: String, $titleLanguage: UserTitleLanguage, $displayAdultContent: Boolean,
+  $airingNotifications: Boolean, $scoreFormat: ScoreFormat, $rowOrder: String,
+  $profileColor: String, $notificationOptions: [NotificationOptionInput],
+  $timezone: String, $activityMergeTime: Int, $staffNameLanguage: UserStaffNameLanguage,
+  $animeListOptions: MediaListOptionsInput, $mangaListOptions: MediaListOptionsInput
+) {
+  UpdateUser(
+    about: $about, titleLanguage: $titleLanguage, displayAdultContent: $displayAdultContent,
+    airingNotifications: $airingNotifications, scoreFormat: $scoreFormat, rowOrder: $rowOrder,
+    profileColor: $profileColor, notificationOptions: $notificationOptions,
+    timezone: $timezone, activityMergeTime: $activityMergeTime,
+    staffNameLanguage: $staffNameLanguage,
+    animeListOptions: $animeListOptions, mangaListOptions: $mangaListOptions
+  ) {
+    id name about
+    options {
+      titleLanguage displayAdultContent airingNotifications profileColor timezone
+      activityMergeTime staffNameLanguage notificationOptions { type enabled }
+    }
+    mediaListOptions {
+      scoreFormat rowOrder
+      animeList { ${LIST_OPTIONS_FIELDS} }
+      mangaList { ${LIST_OPTIONS_FIELDS} }
+    }
+  }
+}`;
 
 export function registerUserTools(
   server: McpServer,
@@ -42,7 +74,7 @@ export function registerUserTools(
     },
   );
 
-  // anilist.user.follow()
+  // ToggleFollow
   server.tool(
     "follow_user",
     "[Requires Login] Follow or unfollow a user by their ID",
@@ -65,14 +97,24 @@ export function registerUserTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.user.follow(userID);
+        const { ToggleFollow: result } = await anilistRequest<{
+          ToggleFollow: { isFollowing: boolean; isFollowRequested: boolean };
+        }>(
+          `mutation ($userID: Int) {
+            ToggleFollow(userId: $userID) { isFollowing isFollowRequested }
+          }`,
+          { userID },
+          config.anilistToken,
+        );
         return {
           content: [
             {
               type: "text",
-              text: result
+              text: result.isFollowing
                 ? `Successfully followed user with ID ${userID}.`
-                : `User with ID ${userID} was unfollowed or operation failed.`,
+                : result.isFollowRequested
+                  ? `Requested to follow user with ID ${userID}.`
+                  : `User with ID ${userID} was unfollowed.`,
             },
           ],
         };
@@ -220,12 +262,14 @@ export function registerUserTools(
     },
   );
 
-  // anilist.user.update()
+  // UpdateUser
   server.tool(
     "update_user",
     "[Requires Login] Update user settings",
     {
-      options: UserOptionsInputSchema.describe("User options to update"),
+      options: UserOptionsInputSchema.describe(
+        "User options to update. Only include the ones to change.",
+      ),
     },
     {
       title: "Update User Settings",
@@ -241,7 +285,13 @@ export function registerUserTools(
           return auth.errorResponse;
         }
 
-        const updatedOptions = await anilist.user.update(options);
+        if (Object.keys(options).length === 0) {
+          throw new Error("No options were provided to update.");
+        }
+
+        const { UpdateUser: updatedOptions } = await anilistRequest<{
+          UpdateUser: unknown;
+        }>(UPDATE_USER_MUTATION, options, config.anilistToken);
         return {
           content: [
             {

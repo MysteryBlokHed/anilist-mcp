@@ -42,6 +42,12 @@ export const MediaSourceSchema = z.enum([
   "NOVEL",
   "DOUJINSHI",
   "ANIME",
+  "WEB_NOVEL",
+  "LIVE_ACTION",
+  "GAME",
+  "COMIC",
+  "MULTIMEDIA_PROJECT",
+  "PICTURE_BOOK",
 ]);
 
 export const MediaSortSchema = z.enum([
@@ -84,7 +90,7 @@ export const MediaSortSchema = z.enum([
   "FAVOURITES_DESC",
 ]);
 
-export const ActivitySortSchema = z.enum(["ID", "ID_DESC"]);
+export const ActivitySortSchema = z.enum(["ID", "ID_DESC", "PINNED"]);
 
 export const ActivityTypeSchema = z.enum([
   "TEXT",
@@ -135,6 +141,11 @@ export const NotificationTypeSchema = z.enum([
   "MEDIA_DATA_CHANGE",
   "MEDIA_MERGE",
   "MEDIA_DELETION",
+  "MEDIA_SUBMISSION_UPDATE",
+  "STAFF_SUBMISSION_UPDATE",
+  "CHARACTER_SUBMISSION_UPDATE",
+  "FOLLOW_REQUEST",
+  "FOLLOW_REQUEST_ACCEPTED",
 ]);
 
 export const EntryStatusSchema = z.enum([
@@ -166,56 +177,75 @@ export const MediaListOptionsSchema = z.object({
 });
 
 export const MediaListOptionsInputSchema = MediaListOptionsSchema.extend({
-  theme: z.string(),
-});
-
-export const UserOptionsInputSchema = z.object({
-  about: z.string().describe("The user's description"),
-  titleLanguage: UserTitleLanguageSchema.describe(
-    "The user's preferred title language",
-  ),
-  displayAdultContent: z
-    .boolean()
-    .describe("True if the user wants to display adult content"),
-  airingNotifications: z
-    .boolean()
-    .describe("True if the user wants airing notifications"),
-  profileColor: z.string().describe("The user's profile highlight color"),
-  activityMergeTime: z
-    .number()
+  customLists: z
+    .array(z.string())
     .describe(
-      "The minutes between activity for them to be merged together. 0 is Never, Above 2 weeks (20160 mins) is always.",
+      "Names of the custom lists. Must include all the existing ones, as lists cannot be removed with this.",
     ),
-  staffNameLanguage: UserStaffNameLanguageSchema.describe(
-    "The user's preferred way to see staff and characters",
-  ),
-  notificationOptions: z
-    .array(NotificationOptionsSchema)
-    .describe("The user's notification options"),
-  timezone: z.string().describe("The user's timezone offset format"),
-  scoreFormat: ScoreFormatSchema.describe("The user's score format"),
-  rowOrder: z.string().describe("The user's default list order"),
-  animeListOptions: MediaListOptionsInputSchema.describe(
-    "The user's options for anime lists",
-  ),
-  mangaListOptions: MediaListOptionsInputSchema.describe(
-    "The user's options for manga lists",
-  ),
-});
+  theme: z.string(),
+}).partial();
+
+export const UserOptionsInputSchema = z
+  .object({
+    about: z.string().describe("The user's description"),
+    titleLanguage: UserTitleLanguageSchema.describe(
+      "The user's preferred title language",
+    ),
+    displayAdultContent: z
+      .boolean()
+      .describe("True if the user wants to display adult content"),
+    airingNotifications: z
+      .boolean()
+      .describe("True if the user wants airing notifications"),
+    profileColor: z.string().describe("The user's profile highlight color"),
+    activityMergeTime: z
+      .number()
+      .describe(
+        "The minutes between activity for them to be merged together. 0 is Never, Above 2 weeks (20160 mins) is always.",
+      ),
+    staffNameLanguage: UserStaffNameLanguageSchema.describe(
+      "The user's preferred way to see staff and characters",
+    ),
+    notificationOptions: z
+      .array(NotificationOptionsSchema)
+      .describe(
+        "The user's notification options. Replaces the current ones, so include every type from get_authorized_user, not only the changed ones.",
+      ),
+    timezone: z.string().describe("The user's timezone offset format"),
+    scoreFormat: ScoreFormatSchema.describe("The user's score format"),
+    rowOrder: z.string().describe("The user's default list order"),
+    animeListOptions: MediaListOptionsInputSchema.describe(
+      "The user's options for anime lists",
+    ),
+    mangaListOptions: MediaListOptionsInputSchema.describe(
+      "The user's options for manga lists",
+    ),
+  })
+  .partial();
 
 export const UpdateEntryOptionsSchema = z
   .object({
-    id: z.number().describe("The ID of the list entry"),
-    mediaId: z.number().describe("The ID of the media to add"),
     status: EntryStatusSchema.describe("The status of the media on the list"),
-    score: z.number().describe("The score given to the media"),
-    scoreRaw: z.number().describe("The raw score in 100 point format"),
-    progress: z.number().describe("The amount of episodes/chapters consumed"),
+    score: z
+      .number()
+      .describe("The score given to the media, in the user's score format"),
+    scoreRaw: z
+      .number()
+      .int()
+      .describe("The raw score in 100 point format (use instead of score)"),
+    progress: z
+      .number()
+      .int()
+      .describe("The amount of episodes/chapters consumed"),
     progressVolumes: z
       .number()
+      .int()
       .describe("The amount of volumes read (manga only)"),
-    repeat: z.number().describe("Amount of times the media has been repeated"),
-    priority: z.number().describe("Priority level of the media"),
+    repeat: z
+      .number()
+      .int()
+      .describe("Amount of times the media has been repeated"),
+    priority: z.number().int().describe("Priority level of the media"),
     private: z.boolean().describe("Whether the entry should be private"),
     notes: z.string().describe("Text notes about the media"),
     hiddenFromStatusLists: z
@@ -223,26 +253,23 @@ export const UpdateEntryOptionsSchema = z
       .describe("Whether the entry should be hidden from non-custom lists"),
     customLists: z
       .array(z.string())
-      .describe("Array of custom list names for the media"),
+      .describe(
+        "Names of all the existing custom lists the entry should be on (replaces the current ones)",
+      ),
     advancedScores: z
       .array(z.number())
-      .describe("Advanced scores as an object"),
-    startedAt: z
-      .object({
-        year: z.number(),
-        month: z.number(),
-        day: z.number(),
-      })
-      .describe("When the user started the media"),
-    completedAt: z
-      .object({
-        year: z.number(),
-        month: z.number(),
-        day: z.number(),
-      })
-      .describe("When the user completed the media"),
+      .describe(
+        "Advanced scores, in the order of the user's advanced scoring categories",
+      ),
+    startedAt: FuzzyDateSchema.describe(
+      "When the user started the media (null values for unknown parts)",
+    ),
+    completedAt: FuzzyDateSchema.describe(
+      "When the user completed the media (null values for unknown parts)",
+    ),
   })
-  .describe("Values to save with the entry");
+  .partial()
+  .describe("Values to save with the entry. Only include the ones to set.");
 
 export const ActivityFilterTypesSchema = z.object({
   id: z.number().optional().describe("The id of the activity"),
@@ -351,9 +378,6 @@ export const MediaFilterTypesSchema = z.object({
   endDate: FuzzyDateSchema.optional().describe("The end date of the media"),
   season: MediaSeasonSchema.optional().describe("The season the media aired"),
   seasonYear: z.number().optional().describe("The year of the season"),
-  type: MediaTypeSchema.optional().describe(
-    "The type of the media (ANIME or MANGA)",
-  ),
   format: MediaFormatSchema.optional().describe("The format of the media"),
   status: MediaStatusSchema.optional().describe(
     "The current status of the media",
@@ -400,14 +424,14 @@ export const MediaFilterTypesSchema = z.object({
     .number()
     .optional()
     .describe("Filter by the media's popularity"),
-  source: MediaFormatSchema.optional().describe(
+  source: MediaSourceSchema.optional().describe(
     "Filter by the media's source type",
   ),
   countryOfOrigin: z
-    .number()
+    .string()
     .optional()
     .describe(
-      "Filter by the country where the media was created (ISO 3166-1 alpha-2 country code)",
+      "Filter by the country where the media was created (ISO 3166-1 alpha-2 country code, e.g. JP)",
     ),
   search: z.string().optional().describe("Filter by search query"),
   id_not: z
@@ -434,11 +458,15 @@ export const MediaFilterTypesSchema = z.object({
   startDate_greater: z
     .number()
     .optional()
-    .describe("Filter by start date greater than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by start date greater than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   startDate_lesser: z
     .number()
     .optional()
-    .describe("Filter by start date less than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by start date less than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   startDate_like: z
     .string()
     .optional()
@@ -446,11 +474,15 @@ export const MediaFilterTypesSchema = z.object({
   endDate_greater: z
     .number()
     .optional()
-    .describe("Filter by end date greater than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by end date greater than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   endDate_lesser: z
     .number()
     .optional()
-    .describe("Filter by end date less than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by end date less than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   endDate_like: z
     .string()
     .optional()

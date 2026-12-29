@@ -3,13 +3,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type AniList from "@yuna0x0/anilist-node";
 import type { ConfigSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
+import { anilistRequest } from "../utils/anilistRequest.js";
 
 export function registerThreadTools(
   server: McpServer,
   anilist: AniList,
   config: z.infer<typeof ConfigSchema>,
 ) {
-  // anilist.thread.delete()
+  // DeleteThread
   server.tool(
     "delete_thread",
     "[Requires Login] Delete a thread by its ID",
@@ -30,12 +31,18 @@ export function registerThreadTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.thread.delete(id);
+        const { DeleteThread: result } = await anilistRequest<{
+          DeleteThread: { deleted: boolean };
+        }>(
+          `mutation ($id: Int) { DeleteThread(id: $id) { deleted } }`,
+          { id },
+          config.anilistToken,
+        );
         return {
           content: [
             {
               type: "text",
-              text: result
+              text: result.deleted
                 ? `Successfully deleted thread with ID ${id}.`
                 : `Failed to delete thread with ID ${id}.`,
             },
