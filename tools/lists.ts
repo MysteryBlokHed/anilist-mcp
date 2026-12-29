@@ -4,18 +4,52 @@ import type AniList from "@yuna0x0/anilist-node";
 import type { ConfigSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
 import { UpdateEntryOptionsSchema } from "../utils/schemas.js";
+import { anilistRequest } from "../utils/anilistRequest.js";
+
+const SAVE_ENTRY_MUTATION = `mutation (
+  $id: Int, $mediaId: Int, $status: MediaListStatus, $score: Float, $scoreRaw: Int,
+  $progress: Int, $progressVolumes: Int, $repeat: Int, $priority: Int, $private: Boolean,
+  $notes: String, $hiddenFromStatusLists: Boolean, $customLists: [String],
+  $advancedScores: [Float], $startedAt: FuzzyDateInput, $completedAt: FuzzyDateInput
+) {
+  SaveMediaListEntry(
+    id: $id, mediaId: $mediaId, status: $status, score: $score, scoreRaw: $scoreRaw,
+    progress: $progress, progressVolumes: $progressVolumes, repeat: $repeat,
+    priority: $priority, private: $private, notes: $notes,
+    hiddenFromStatusLists: $hiddenFromStatusLists, customLists: $customLists,
+    advancedScores: $advancedScores, startedAt: $startedAt, completedAt: $completedAt
+  ) {
+    id mediaId status score progress progressVolumes repeat priority private notes
+    hiddenFromStatusLists customLists advancedScores
+    startedAt { year month day } completedAt { year month day }
+  }
+}`;
+
+/** Create or update a list entry, leaving any omitted option untouched. */
+async function saveListEntry(
+  target: { id: number } | { mediaId: number },
+  options: z.infer<typeof UpdateEntryOptionsSchema>,
+  anilistToken?: string,
+) {
+  const data = await anilistRequest<{ SaveMediaListEntry: unknown }>(
+    SAVE_ENTRY_MUTATION,
+    { ...options, ...target },
+    anilistToken,
+  );
+  return data.SaveMediaListEntry;
+}
 
 export function registerListsTools(
   server: McpServer,
   anilist: AniList,
   config: z.infer<typeof ConfigSchema>,
 ) {
-  // anilist.lists.addEntry()
+  // SaveMediaListEntry (by media ID)
   server.tool(
     "add_list_entry",
     "[Requires Login] Add an entry to the authorized user's list",
     {
-      id: z.number().describe("The AniList ID of the media entry to add"),
+      id: z.number().describe("The AniList ID of the anime or manga to add"),
       options: UpdateEntryOptionsSchema,
     },
     {
@@ -32,7 +66,11 @@ export function registerListsTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.lists.addEntry(id, options);
+        const result = await saveListEntry(
+          { mediaId: id },
+          options,
+          config.anilistToken,
+        );
         return {
           content: [
             {
@@ -155,12 +193,16 @@ export function registerListsTools(
     },
   );
 
-  // anilist.lists.updateEntry()
+  // SaveMediaListEntry (by list entry ID)
   server.tool(
     "update_list_entry",
     "[Requires Login] Update an entry on the authorized user's list",
     {
-      id: z.number().describe("The AniList list ID of the entry to edit"),
+      id: z
+        .number()
+        .describe(
+          "The ID of the list entry to edit (NOT the media ID, use add_list_entry to save by media ID)",
+        ),
       options: UpdateEntryOptionsSchema,
     },
     {
@@ -177,7 +219,11 @@ export function registerListsTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.lists.updateEntry(id, options);
+        const result = await saveListEntry(
+          { id },
+          options,
+          config.anilistToken,
+        );
         return {
           content: [
             {

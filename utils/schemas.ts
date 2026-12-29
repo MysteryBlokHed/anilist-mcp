@@ -205,17 +205,27 @@ export const UserOptionsInputSchema = z.object({
 
 export const UpdateEntryOptionsSchema = z
   .object({
-    id: z.number().describe("The ID of the list entry"),
-    mediaId: z.number().describe("The ID of the media to add"),
     status: EntryStatusSchema.describe("The status of the media on the list"),
-    score: z.number().describe("The score given to the media"),
-    scoreRaw: z.number().describe("The raw score in 100 point format"),
-    progress: z.number().describe("The amount of episodes/chapters consumed"),
+    score: z
+      .number()
+      .describe("The score given to the media, in the user's score format"),
+    scoreRaw: z
+      .number()
+      .int()
+      .describe("The raw score in 100 point format (use instead of score)"),
+    progress: z
+      .number()
+      .int()
+      .describe("The amount of episodes/chapters consumed"),
     progressVolumes: z
       .number()
+      .int()
       .describe("The amount of volumes read (manga only)"),
-    repeat: z.number().describe("Amount of times the media has been repeated"),
-    priority: z.number().describe("Priority level of the media"),
+    repeat: z
+      .number()
+      .int()
+      .describe("Amount of times the media has been repeated"),
+    priority: z.number().int().describe("Priority level of the media"),
     private: z.boolean().describe("Whether the entry should be private"),
     notes: z.string().describe("Text notes about the media"),
     hiddenFromStatusLists: z
@@ -223,26 +233,23 @@ export const UpdateEntryOptionsSchema = z
       .describe("Whether the entry should be hidden from non-custom lists"),
     customLists: z
       .array(z.string())
-      .describe("Array of custom list names for the media"),
+      .describe(
+        "Names of all the existing custom lists the entry should be on (replaces the current ones)",
+      ),
     advancedScores: z
       .array(z.number())
-      .describe("Advanced scores as an object"),
-    startedAt: z
-      .object({
-        year: z.number(),
-        month: z.number(),
-        day: z.number(),
-      })
-      .describe("When the user started the media"),
-    completedAt: z
-      .object({
-        year: z.number(),
-        month: z.number(),
-        day: z.number(),
-      })
-      .describe("When the user completed the media"),
+      .describe(
+        "Advanced scores, in the order of the user's advanced scoring categories",
+      ),
+    startedAt: FuzzyDateSchema.describe(
+      "When the user started the media (null values for unknown parts)",
+    ),
+    completedAt: FuzzyDateSchema.describe(
+      "When the user completed the media (null values for unknown parts)",
+    ),
   })
-  .describe("Values to save with the entry");
+  .partial()
+  .describe("Values to save with the entry. Only include the ones to set.");
 
 export const ActivityFilterTypesSchema = z.object({
   id: z.number().optional().describe("The id of the activity"),
