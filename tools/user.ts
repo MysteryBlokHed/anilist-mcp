@@ -74,7 +74,7 @@ export function registerUserTools(
     },
   );
 
-  // anilist.user.follow()
+  // ToggleFollow
   server.tool(
     "follow_user",
     "[Requires Login] Follow or unfollow a user by their ID",
@@ -97,14 +97,24 @@ export function registerUserTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.user.follow(userID);
+        const { ToggleFollow: result } = await anilistRequest<{
+          ToggleFollow: { isFollowing: boolean; isFollowRequested: boolean };
+        }>(
+          `mutation ($userID: Int) {
+            ToggleFollow(userId: $userID) { isFollowing isFollowRequested }
+          }`,
+          { userID },
+          config.anilistToken,
+        );
         return {
           content: [
             {
               type: "text",
-              text: result
+              text: result.isFollowing
                 ? `Successfully followed user with ID ${userID}.`
-                : `User with ID ${userID} was unfollowed or operation failed.`,
+                : result.isFollowRequested
+                  ? `Requested to follow user with ID ${userID}.`
+                  : `User with ID ${userID} was unfollowed.`,
             },
           ],
         };
