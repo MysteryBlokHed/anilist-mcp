@@ -3,13 +3,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type AniList from "@yuna0x0/anilist-node";
 import type { ConfigSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
+import { toggleFavourite } from "../utils/favourite.js";
 
 export function registerMiscTools(
   server: McpServer,
   anilist: AniList,
   config: z.infer<typeof ConfigSchema>,
 ) {
-  // anilist.favouriteStudio()
+  // ToggleFavourite (studio)
   server.tool(
     "favourite_studio",
     "[Requires Login] Favourite or unfavourite a studio by its ID",
@@ -32,14 +33,12 @@ export function registerMiscTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.favouriteStudio(id);
+        const result = await toggleFavourite("studio", id, config.anilistToken);
         return {
           content: [
             {
               type: "text",
-              text: result
-                ? `Successfully added studio with ID ${id} to favourites.`
-                : `Studio with ID ${id} was removed from favourites or operation failed.`,
+              text: result,
             },
           ],
         };

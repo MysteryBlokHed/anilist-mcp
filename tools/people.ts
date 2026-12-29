@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type AniList from "@yuna0x0/anilist-node";
 import type { ConfigSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
+import { toggleFavourite } from "../utils/favourite.js";
 
 export function registerPeopleTools(
   server: McpServer,
@@ -43,7 +44,7 @@ export function registerPeopleTools(
     },
   );
 
-  // anilist.people.favouriteChar()
+  // ToggleFavourite (character)
   server.tool(
     "favourite_character",
     "[Requires Login] Favourite or unfavourite a character by its ID",
@@ -66,14 +67,16 @@ export function registerPeopleTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.people.favouriteChar(id);
+        const result = await toggleFavourite(
+          "character",
+          id,
+          config.anilistToken,
+        );
         return {
           content: [
             {
               type: "text",
-              text: result
-                ? `Successfully added character with ID ${id} to favourites.`
-                : `Character with ID ${id} was removed from favourites or operation failed.`,
+              text: result,
             },
           ],
         };
@@ -86,7 +89,7 @@ export function registerPeopleTools(
     },
   );
 
-  // anilist.people.favouriteStaff()
+  // ToggleFavourite (staff)
   server.tool(
     "favourite_staff",
     "[Requires Login] Favourite or unfavourite a staff member by their ID",
@@ -111,14 +114,12 @@ export function registerPeopleTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.people.favouriteStaff(id);
+        const result = await toggleFavourite("staff", id, config.anilistToken);
         return {
           content: [
             {
               type: "text",
-              text: result
-                ? `Successfully added staff member with ID ${id} to favourites.`
-                : `Staff member with ID ${id} was removed from favourites or operation failed.`,
+              text: result,
             },
           ],
         };

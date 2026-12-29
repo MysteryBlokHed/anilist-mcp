@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type AniList from "@yuna0x0/anilist-node";
 import type { ConfigSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
+import { toggleFavourite } from "../utils/favourite.js";
 import { filterMedia, type FilteredMediaEntry } from "../utils/mediaFilter.js";
 
 export function registerMediaTools(
@@ -63,7 +64,7 @@ export function registerMediaTools(
     },
   );
 
-  // anilist.media.favouriteAnime()
+  // ToggleFavourite (anime)
   server.tool(
     "favourite_anime",
     "[Requires Login] Favourite or unfavourite an anime by its ID",
@@ -86,14 +87,12 @@ export function registerMediaTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.media.favouriteAnime(id);
+        const result = await toggleFavourite("anime", id, config.anilistToken);
         return {
           content: [
             {
               type: "text",
-              text: result
-                ? `Successfully added anime with ID ${id} to favourites.`
-                : `Anime with ID ${id} was removed from favourites or operation failed.`,
+              text: result,
             },
           ],
         };
@@ -106,7 +105,7 @@ export function registerMediaTools(
     },
   );
 
-  // anilist.media.favouriteManga()
+  // ToggleFavourite (manga)
   server.tool(
     "favourite_manga",
     "[Requires Login] Favourite or unfavourite a manga by its ID",
@@ -129,14 +128,12 @@ export function registerMediaTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.media.favouriteManga(id);
+        const result = await toggleFavourite("manga", id, config.anilistToken);
         return {
           content: [
             {
               type: "text",
-              text: result
-                ? `Successfully added manga with ID ${id} to favourites.`
-                : `Manga with ID ${id} was removed from favourites or operation failed.`,
+              text: result,
             },
           ],
         };
