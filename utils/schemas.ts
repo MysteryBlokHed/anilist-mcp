@@ -367,9 +367,6 @@ export const MediaFilterTypesSchema = z.object({
   endDate: FuzzyDateSchema.optional().describe("The end date of the media"),
   season: MediaSeasonSchema.optional().describe("The season the media aired"),
   seasonYear: z.number().optional().describe("The year of the season"),
-  type: MediaTypeSchema.optional().describe(
-    "The type of the media (ANIME or MANGA)",
-  ),
   format: MediaFormatSchema.optional().describe("The format of the media"),
   status: MediaStatusSchema.optional().describe(
     "The current status of the media",
@@ -416,14 +413,14 @@ export const MediaFilterTypesSchema = z.object({
     .number()
     .optional()
     .describe("Filter by the media's popularity"),
-  source: MediaFormatSchema.optional().describe(
+  source: MediaSourceSchema.optional().describe(
     "Filter by the media's source type",
   ),
   countryOfOrigin: z
-    .number()
+    .string()
     .optional()
     .describe(
-      "Filter by the country where the media was created (ISO 3166-1 alpha-2 country code)",
+      "Filter by the country where the media was created (ISO 3166-1 alpha-2 country code, e.g. JP)",
     ),
   search: z.string().optional().describe("Filter by search query"),
   id_not: z
@@ -450,11 +447,15 @@ export const MediaFilterTypesSchema = z.object({
   startDate_greater: z
     .number()
     .optional()
-    .describe("Filter by start date greater than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by start date greater than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   startDate_lesser: z
     .number()
     .optional()
-    .describe("Filter by start date less than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by start date less than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   startDate_like: z
     .string()
     .optional()
@@ -462,11 +463,15 @@ export const MediaFilterTypesSchema = z.object({
   endDate_greater: z
     .number()
     .optional()
-    .describe("Filter by end date greater than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by end date greater than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   endDate_lesser: z
     .number()
     .optional()
-    .describe("Filter by end date less than value (FuzzyDateInt format)"),
+    .describe(
+      "Filter by end date less than value (FuzzyDateInt format, YYYYMMDD)",
+    ),
   endDate_like: z
     .string()
     .optional()

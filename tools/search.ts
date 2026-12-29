@@ -6,9 +6,18 @@ import {
   ActivityFilterTypesSchema,
   MediaFilterTypesSchema,
 } from "../utils/schemas.js";
+import { anilistRequest } from "../utils/anilistRequest.js";
+import {
+  buildActivitySearch,
+  buildMediaSearch,
+} from "../utils/searchFilter.js";
 
-export function registerSearchTools(server: McpServer, anilist: AniList) {
-  // anilist.searchEntry.activity()
+export function registerSearchTools(
+  server: McpServer,
+  anilist: AniList,
+  config: z.infer<typeof ConfigSchema>,
+) {
+  // Page.activities
   server.tool(
     "search_activity",
     "Search for activities on AniList",
@@ -40,12 +49,18 @@ export function registerSearchTools(server: McpServer, anilist: AniList) {
     },
     async ({ activityID, filter, page, perPage }) => {
       try {
-        const results = await anilist.searchEntry.activity(
+        const { query, variables } = buildActivitySearch(
           activityID,
           filter,
           page,
           perPage,
         );
+        const data = await anilistRequest<{ Page: { activities: unknown[] } }>(
+          query,
+          variables,
+          config.anilistToken,
+        );
+        const results = data.Page.activities;
         return {
           content: [
             {
@@ -63,7 +78,7 @@ export function registerSearchTools(server: McpServer, anilist: AniList) {
     },
   );
 
-  // anilist.searchEntry.anime()
+  // Page.media (ANIME)
   server.tool(
     "search_anime",
     "Search for anime with query term and filters",
@@ -83,7 +98,6 @@ It is recommended to use tools like 'get_genres' and 'get_media_tags' first.`,
         ),
       filter: MediaFilterTypesSchema.optional().describe(
         `Filter object for searching anime.
-You MUST NOT include "{ "type": "ANIME" }" in the filter object. As it is already included in the API call.
 When no sorting method or any filter is specified, you SHOULD use the site default: "{ "sort": ["SEARCH_MATCH"] }".
 Otherwise, request is likely to fail or return no results.`,
       ),
@@ -105,11 +119,17 @@ Otherwise, request is likely to fail or return no results.`,
     },
     async ({ term, filter, page, amount }) => {
       try {
-        const results = await anilist.searchEntry.anime(
+        const { query, variables } = buildMediaSearch(
+          "ANIME",
           term,
           filter,
           page,
           amount,
+        );
+        const { Page: results } = await anilistRequest<{ Page: unknown }>(
+          query,
+          variables,
+          config.anilistToken,
         );
         return {
           content: [
@@ -170,7 +190,7 @@ Otherwise, request is likely to fail or return no results.`,
     },
   );
 
-  // anilist.searchEntry.manga()
+  // Page.media (MANGA)
   server.tool(
     "search_manga",
     "Search for manga with query term and filters",
@@ -190,7 +210,6 @@ It is recommended to use tools like 'get_genres' and 'get_media_tags' first.`,
         ),
       filter: MediaFilterTypesSchema.optional().describe(
         `Filter object for searching manga.
-You MUST NOT include "{ "type": "MANGA" }" in the filter object. As it is already included in the API call.
 When no sorting method or any filter is specified, you SHOULD use the site default: "{ "sort": ["SEARCH_MATCH"] }".
 Otherwise, request is likely to fail or return no results.`,
       ),
@@ -212,11 +231,17 @@ Otherwise, request is likely to fail or return no results.`,
     },
     async ({ term, filter, page, amount }) => {
       try {
-        const results = await anilist.searchEntry.manga(
+        const { query, variables } = buildMediaSearch(
+          "MANGA",
           term,
           filter,
           page,
           amount,
+        );
+        const { Page: results } = await anilistRequest<{ Page: unknown }>(
+          query,
+          variables,
+          config.anilistToken,
         );
         return {
           content: [
