@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type AniList from "@yuna0x0/anilist-node";
-import type { ConfigSchema } from "../utils/schemas.js";
+import type { ConfigSchema, MediaTypeSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
 import { UpdateEntryOptionsSchema } from "../utils/schemas.js";
 import { anilistRequest } from "../utils/anilistRequest.js";
@@ -24,6 +24,80 @@ const SAVE_ENTRY_MUTATION = `mutation (
     startedAt { year month day } completedAt { year month day }
   }
 }`;
+
+const USER_LIST_FIELDS = `lists {
+  name isCustomList isSplitCompletedList status
+  entries {
+    id
+    media {
+      id idMal title { romaji english native userPreferred }
+      episodes duration chapters volumes description format
+      startDate { year month day } endDate { year month day }
+      genres synonyms tags { name isMediaSpoiler } isFavourite isAdult siteUrl
+    }
+    status score progress progressVolumes repeat priority private notes
+    hiddenFromStatusLists customLists advancedScores
+    startedAt { year month day } completedAt { year month day } updatedAt createdAt
+  }
+}`;
+
+interface FuzzyDate {
+  year: number | null;
+  month: number | null;
+  day: number | null;
+}
+
+interface UserListEntry {
+  startedAt: FuzzyDate;
+  completedAt: FuzzyDate;
+  updatedAt: number;
+  createdAt: number;
+}
+
+interface UserList {
+  entries: UserListEntry[];
+}
+
+/** Get a user's lists, keeping dates as entered instead of applying a time zone. */
+async function getUserLists(
+  user: number | string,
+  type: z.infer<typeof MediaTypeSchema>,
+  anilistToken?: string,
+) {
+  const [variable, argument] =
+    typeof user === "number"
+      ? ["$user: Int", "userId"]
+      : ["$user: String", "userName"];
+  const data = await anilistRequest<{
+    MediaListCollection: { lists: UserList[] };
+  }>(
+    `query (${variable}, $type: MediaType) {
+      MediaListCollection(${argument}: $user, type: $type) { ${USER_LIST_FIELDS} }
+    }`,
+    { user, type },
+    anilistToken,
+  );
+
+  const fuzzyDate = (date: FuzzyDate) =>
+    date.year || date.month || date.day ? date : null;
+  const timestamp = (seconds: number) =>
+    seconds ? new Date(seconds * 1000).toISOString() : null;
+
+  return data.MediaListCollection.lists.map((list) => ({
+    ...list,
+    entries: list.entries.map(
+      ({ startedAt, completedAt, updatedAt, createdAt, ...entry }) => ({
+        ...entry,
+        dates: {
+          startedAt: fuzzyDate(startedAt),
+          completedAt: fuzzyDate(completedAt),
+          updatedAt: timestamp(updatedAt),
+          createdAt: timestamp(createdAt),
+        },
+      }),
+    ),
+  }));
+}
 
 /** Create or update a list entry, leaving any omitted option untouched. */
 async function saveListEntry(
@@ -88,7 +162,7 @@ export function registerListsTools(
     },
   );
 
-  // anilist.lists.anime()
+  // MediaListCollection (ANIME)
   server.tool(
     "get_user_anime_list",
     "Get a user's anime list",
@@ -102,7 +176,7 @@ export function registerListsTools(
     },
     async ({ user }) => {
       try {
-        const list = await anilist.lists.anime(user);
+        const list = await getUserLists(user, "ANIME", config.anilistToken);
         return {
           content: [
             {
@@ -120,7 +194,7 @@ export function registerListsTools(
     },
   );
 
-  // anilist.lists.manga()
+  // MediaListCollection (MANGA)
   server.tool(
     "get_user_manga_list",
     "Get a user's manga list",
@@ -134,7 +208,7 @@ export function registerListsTools(
     },
     async ({ user }) => {
       try {
-        const list = await anilist.lists.manga(user);
+        const list = await getUserLists(user, "MANGA", config.anilistToken);
         return {
           content: [
             {
