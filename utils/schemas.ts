@@ -166,42 +166,51 @@ export const MediaListOptionsSchema = z.object({
 });
 
 export const MediaListOptionsInputSchema = MediaListOptionsSchema.extend({
-  theme: z.string(),
-});
-
-export const UserOptionsInputSchema = z.object({
-  about: z.string().describe("The user's description"),
-  titleLanguage: UserTitleLanguageSchema.describe(
-    "The user's preferred title language",
-  ),
-  displayAdultContent: z
-    .boolean()
-    .describe("True if the user wants to display adult content"),
-  airingNotifications: z
-    .boolean()
-    .describe("True if the user wants airing notifications"),
-  profileColor: z.string().describe("The user's profile highlight color"),
-  activityMergeTime: z
-    .number()
+  customLists: z
+    .array(z.string())
     .describe(
-      "The minutes between activity for them to be merged together. 0 is Never, Above 2 weeks (20160 mins) is always.",
+      "Names of the custom lists. Must include all the existing ones, as lists cannot be removed with this.",
     ),
-  staffNameLanguage: UserStaffNameLanguageSchema.describe(
-    "The user's preferred way to see staff and characters",
-  ),
-  notificationOptions: z
-    .array(NotificationOptionsSchema)
-    .describe("The user's notification options"),
-  timezone: z.string().describe("The user's timezone offset format"),
-  scoreFormat: ScoreFormatSchema.describe("The user's score format"),
-  rowOrder: z.string().describe("The user's default list order"),
-  animeListOptions: MediaListOptionsInputSchema.describe(
-    "The user's options for anime lists",
-  ),
-  mangaListOptions: MediaListOptionsInputSchema.describe(
-    "The user's options for manga lists",
-  ),
-});
+  theme: z.string(),
+}).partial();
+
+export const UserOptionsInputSchema = z
+  .object({
+    about: z.string().describe("The user's description"),
+    titleLanguage: UserTitleLanguageSchema.describe(
+      "The user's preferred title language",
+    ),
+    displayAdultContent: z
+      .boolean()
+      .describe("True if the user wants to display adult content"),
+    airingNotifications: z
+      .boolean()
+      .describe("True if the user wants airing notifications"),
+    profileColor: z.string().describe("The user's profile highlight color"),
+    activityMergeTime: z
+      .number()
+      .describe(
+        "The minutes between activity for them to be merged together. 0 is Never, Above 2 weeks (20160 mins) is always.",
+      ),
+    staffNameLanguage: UserStaffNameLanguageSchema.describe(
+      "The user's preferred way to see staff and characters",
+    ),
+    notificationOptions: z
+      .array(NotificationOptionsSchema)
+      .describe(
+        "The user's notification options. Replaces the current ones, so include every type from get_authorized_user, not only the changed ones.",
+      ),
+    timezone: z.string().describe("The user's timezone offset format"),
+    scoreFormat: ScoreFormatSchema.describe("The user's score format"),
+    rowOrder: z.string().describe("The user's default list order"),
+    animeListOptions: MediaListOptionsInputSchema.describe(
+      "The user's options for anime lists",
+    ),
+    mangaListOptions: MediaListOptionsInputSchema.describe(
+      "The user's options for manga lists",
+    ),
+  })
+  .partial();
 
 export const UpdateEntryOptionsSchema = z
   .object({
