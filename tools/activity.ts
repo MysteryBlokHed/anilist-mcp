@@ -3,13 +3,17 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type AniList from "@yuna0x0/anilist-node";
 import type { ConfigSchema } from "../utils/schemas.js";
 import { requireAuth } from "../utils/auth.js";
+import { anilistRequest } from "../utils/anilistRequest.js";
+
+const ACTIVITY_FIELDS = `id type createdAt replies { id text likeCount }
+  isLocked isSubscribed isLiked likes { id name }`;
 
 export function registerActivityTools(
   server: McpServer,
   anilist: AniList,
   config: z.infer<typeof ConfigSchema>,
 ) {
-  // anilist.activity.delete()
+  // DeleteActivity
   server.tool(
     "delete_activity",
     "[Requires Login] Delete the current authorized user's activity post",
@@ -30,12 +34,18 @@ export function registerActivityTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.activity.delete(id);
+        const { DeleteActivity: result } = await anilistRequest<{
+          DeleteActivity: { deleted: boolean };
+        }>(
+          `mutation ($id: Int) { DeleteActivity(id: $id) { deleted } }`,
+          { id },
+          config.anilistToken,
+        );
         return {
           content: [
             {
               type: "text",
-              text: result
+              text: result.deleted
                 ? `Successfully deleted activity with ID ${id}.`
                 : `Failed to delete activity with ID ${id}.`,
             },
@@ -128,7 +138,7 @@ export function registerActivityTools(
     },
   );
 
-  // anilist.activity.postMessage()
+  // SaveMessageActivity
   server.tool(
     "post_message_activity",
     "[Requires Login] Post a new message activity or update an existing one",
@@ -145,7 +155,10 @@ export function registerActivityTools(
       id: z
         .number()
         .nullable()
-        .describe("AniList Activity ID (null to create new, number to update)"),
+        .optional()
+        .describe(
+          "AniList Activity ID to update (leave it as undefined to create new)",
+        ),
     },
     {
       title: "Post or Update an AniList Message Activity",
@@ -161,11 +174,22 @@ export function registerActivityTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.activity.postMessage(
-          text,
-          recipientId,
-          isPrivate,
-          id,
+        const { SaveMessageActivity: result } = await anilistRequest<{
+          SaveMessageActivity: unknown;
+        }>(
+          `mutation ($id: Int, $message: String, $recipientId: Int, $private: Boolean) {
+            SaveMessageActivity(id: $id, message: $message, recipientId: $recipientId, private: $private) {
+              ${ACTIVITY_FIELDS} message isPrivate
+              recipient { id name } user: messenger { id name }
+            }
+          }`,
+          {
+            id: id ?? undefined,
+            message: text,
+            recipientId,
+            private: isPrivate,
+          },
+          config.anilistToken,
         );
         return {
           content: [
@@ -184,7 +208,7 @@ export function registerActivityTools(
     },
   );
 
-  // anilist.activity.postText()
+  // SaveTextActivity
   server.tool(
     "post_text_activity",
     "[Requires Login] Post a new text activity or update an existing one",
@@ -193,7 +217,10 @@ export function registerActivityTools(
       id: z
         .number()
         .nullable()
-        .describe("AniList Activity ID (null to create new, number to update)"),
+        .optional()
+        .describe(
+          "AniList Activity ID to update (leave it as undefined to create new)",
+        ),
     },
     {
       title: "Post or Update an AniList Text Activity",
@@ -209,7 +236,17 @@ export function registerActivityTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.activity.postText(text, id);
+        const { SaveTextActivity: result } = await anilistRequest<{
+          SaveTextActivity: unknown;
+        }>(
+          `mutation ($id: Int, $text: String) {
+            SaveTextActivity(id: $id, text: $text) {
+              ${ACTIVITY_FIELDS} text user { id name }
+            }
+          }`,
+          { id: id ?? undefined, text },
+          config.anilistToken,
+        );
         return {
           content: [
             {
