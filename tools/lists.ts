@@ -226,12 +226,14 @@ export function registerListsTools(
     },
   );
 
-  // anilist.lists.removeEntry()
+  // DeleteMediaListEntry
   server.tool(
     "remove_list_entry",
     "[Requires Login] Remove an entry from the authorized user's list",
     {
-      id: z.number().describe("The AniList list ID of the entry to remove"),
+      id: z
+        .number()
+        .describe("The ID of the list entry to remove (NOT the media ID)"),
     },
     {
       title: "Remove List Entry",
@@ -247,12 +249,18 @@ export function registerListsTools(
           return auth.errorResponse;
         }
 
-        const result = await anilist.lists.removeEntry(id);
+        const { DeleteMediaListEntry: result } = await anilistRequest<{
+          DeleteMediaListEntry: { deleted: boolean };
+        }>(
+          `mutation ($id: Int) { DeleteMediaListEntry(id: $id) { deleted } }`,
+          { id },
+          config.anilistToken,
+        );
         return {
           content: [
             {
               type: "text",
-              text: result
+              text: result.deleted
                 ? `Successfully removed list entry with ID ${id}.`
                 : `Failed to remove list entry with ID ${id}.`,
             },
